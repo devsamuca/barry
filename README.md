@@ -9,22 +9,27 @@ Port 5000 is used by:
 Run 'barry kill 1234' to stop it.
 ```
 
-## Requirements
-
-- Windows 10 or 11
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) to build it
-
-The file commands (`create`, `delete`, `list`, `size`) also work on Linux and macOS. The system commands are Windows-only.
-
 ## Installation
 
-Build and publish it to a folder:
+On Windows 10 or 11, run this in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/devsamuca/barry/main/install.ps1 | iex
+```
+
+It downloads the latest release to `%LOCALAPPDATA%\Programs\barry` and adds that folder to your user `PATH`. .NET does not need to be installed. Open a new terminal and run `barry help`.
+
+Run the same command again to update. To uninstall, delete that folder and remove it from your `PATH`.
+
+## Building from source
+
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```
 dotnet publish Barry.Cli -c Release -o C:\tools\barry
 ```
 
-Then add `C:\tools\barry` to your `PATH` and run `barry` from any terminal.
+The file commands (`create`, `delete`, `list`, `size`) also work on Linux and macOS. The system commands are Windows-only.
 
 To run it without installing:
 
@@ -207,6 +212,17 @@ Barry.Cli.Tests/
 ├── Fakes/      stand-ins for processes and system calls
 └── Helpers/    CliRunner and TempDirectory
 ```
+
+### Releasing
+
+Push a version tag:
+
+```
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+The [release workflow](.github/workflows/release.yml) runs the tests, builds a self-contained `barry.exe`, and attaches `barry-win-x64.zip` to a GitHub release. `install.ps1` always downloads the latest release.
 
 The tests never touch the real system: they use temporary folders, and fakes replace `shutdown.exe`, `netstat`, process killing, sleep and the public IP lookup.
 
