@@ -1,0 +1,218 @@
+# Barry
+
+A small command-line toolbox for everyday Windows chores: managing files, checking the machine, finding what is holding a port, killing processes, and powering the PC off.
+
+```
+> barry port 5000
+Port 5000 is used by:
+  node (PID 1234)  TCP 0.0.0.0:5000  LISTENING
+Run 'barry kill 1234' to stop it.
+```
+
+## Requirements
+
+- Windows 10 or 11
+- [.NET 10 SDK](https://dotnet.microsoft.com/download) to build it
+
+The file commands (`create`, `delete`, `list`, `size`) also work on Linux and macOS. The system commands are Windows-only.
+
+## Installation
+
+Build and publish it to a folder:
+
+```
+dotnet publish Barry.Cli -c Release -o C:\tools\barry
+```
+
+Then add `C:\tools\barry` to your `PATH` and run `barry` from any terminal.
+
+To run it without installing:
+
+```
+dotnet run --project Barry.Cli -- <command> [options]
+```
+
+## Commands
+
+| Command | Alias | What it does |
+|---|---|---|
+| [`create`](#create) | `new` | Create one or more files |
+| [`delete`](#delete) | `rm` | Delete one or more files |
+| [`list`](#list) | `ls` | List the files in a directory |
+| [`size`](#size) | `du` | Show the size of files and directories |
+| [`clean-temp`](#clean-temp) | | Empty the Windows temp folders |
+| [`info`](#info) | | Show OS, CPU, RAM, disks and uptime |
+| [`ip`](#ip) | | Show the local and public IP |
+| [`port`](#port) | | Show which process is using a port |
+| [`kill`](#kill) | | End a process by name or PID |
+| [`restart`](#restart-and-shutdown) | `reboot` | Restart the computer |
+| [`shutdown`](#restart-and-shutdown) | `poweroff` | Shut down the computer |
+| [`suspend`](#suspend) | `sleep` | Put the computer to sleep |
+| `help` | | Show help for Barry or for a command |
+
+Run `barry help <command>` (or `barry <command> --help`) for the full list of options.
+
+### create
+
+```
+barry create <paths>... [-c|--content <content>] [-f|--force]
+```
+
+Creates the files and any missing directories. An existing file is never overwritten unless you pass `--force`.
+
+```
+barry create notes.txt src/app/config.json
+barry create hello.txt -c "hello world"
+```
+
+### delete
+
+```
+barry delete <paths>... [-f|--force]
+```
+
+Deletes files permanently (they do not go to the Recycle Bin). Directories are never deleted. A missing file is an error unless you pass `--force`. The other files in the list are still deleted.
+
+### list
+
+```
+barry list [directory] [-r|--recursive] [-p|--pattern <pattern>]
+```
+
+Lists the files in a directory (the current one by default), sorted by name.
+
+```
+barry list src -r -p "*.cs"
+```
+
+### size
+
+```
+barry size [paths]... [-b|--bytes]
+```
+
+Shows the total size of files and directories, including subdirectories and hidden files. Links are not followed, so nothing is counted twice. Several paths get a total at the end.
+
+```
+> barry size Barry.Cli Barry.Cli.Tests
+1.9 MB   E:\dev\barry\Barry.Cli (117 file(s), 44 folder(s))
+11.9 MB  E:\dev\barry\Barry.Cli.Tests (272 file(s), 44 folder(s))
+13.8 MB  Total
+```
+
+### clean-temp
+
+```
+barry clean-temp [-n|--dry-run]
+```
+
+Deletes the contents of `%TEMP%` and `%SystemRoot%\Temp`, keeping the folders themselves.
+
+- Files in use or without permission are skipped and counted in the summary.
+- Links inside the temp folders are removed without touching what they point to.
+- Run it as administrator to also clean what is locked in `C:\Windows\Temp`.
+- Use `--dry-run` first to see how much would be deleted.
+
+### info
+
+```
+> barry info
+OS:      Windows 11 Pro 25H2 (build 26300), X64
+Machine: MY-PC
+CPU:     AMD Ryzen 5 3600 6-Core Processor (12 logical processors)
+RAM:     12.8 GB used of 16 GB (80%)
+Disk C:  403.4 GB used of 476 GB (85%), 72.6 GB free
+Uptime:  1d 22h 56m
+```
+
+### ip
+
+```
+barry ip [-l|--local]
+```
+
+Shows the IPv4 address of each active network adapter and the public IP. The public IP is looked up at [api.ipify.org](https://api.ipify.org). Use `--local` to skip that request.
+
+### port
+
+```
+barry port <port>
+```
+
+Shows which processes are listening on or connected through a local port, based on `netstat -ano`.
+
+### kill
+
+```
+barry kill <name|pid> [-y|--yes] [-t|--tree]
+```
+
+Finds the processes by name (`node` or `node.exe`) or PID, lists them and asks for confirmation before ending them. Anything other than `y` or `yes` cancels.
+
+- `--yes`: skip the confirmation.
+- `--tree`: also end the child processes.
+- Barry never kills itself.
+
+### restart and shutdown
+
+```
+barry restart  [-t|--delay <seconds>] [--now] [-f|--force] [-c|--cancel]
+barry shutdown [-t|--delay <seconds>] [--now] [-f|--force] [-c|--cancel]
+```
+
+By default the computer restarts or shuts down after **30 seconds**, while Windows shows a warning.
+
+- `--now`: no delay.
+- `--force`: closes running apps without waiting for them. **Unsaved work is lost.**
+- `--cancel`: cancels any pending restart or shutdown.
+
+```
+barry shutdown -t 3600
+barry shutdown --cancel
+```
+
+### suspend
+
+```
+barry suspend
+```
+
+Puts the computer to sleep (not hibernation).
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Success |
+| `1` | Something failed or was cancelled (the message says what) |
+
+## Development
+
+```
+dotnet build
+dotnet test
+```
+
+The project is split into:
+
+```
+Barry.Cli/
+├── Commands/   command definitions (options, validation, output)
+├── Services/   the actual work (files, processes, network, power)
+├── Models/     result records
+└── Enums/      status enums
+Barry.Cli.Tests/
+├── Commands/   end-to-end tests of each command
+├── Services/   tests of the services
+├── Fakes/      stand-ins for processes and system calls
+└── Helpers/    CliRunner and TempDirectory
+```
+
+The tests never touch the real system: they use temporary folders, and fakes replace `shutdown.exe`, `netstat`, process killing, sleep and the public IP lookup.
+
+### Conventions
+
+- One class, record or enum per file.
+- No interfaces. Dependencies that tests need to replace are passed as delegates (`Func<...>`).
+- No comments, including XML doc comments.
+- All user-facing text is in English.
