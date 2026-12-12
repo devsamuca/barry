@@ -23,6 +23,7 @@ public static class Program
         root.Subcommands.Add(ShutdownCommand.Build());
         root.Subcommands.Add(SuspendCommand.Build());
         root.Subcommands.Add(UuidCommand.Build());
+        root.Subcommands.Add(TemplateCommand.Build());
         root.Subcommands.Add(HelpCommand.Build(root));
         return root;
     }

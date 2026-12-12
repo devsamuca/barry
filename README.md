@@ -29,7 +29,7 @@ Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 dotnet publish Barry.Cli -c Release -o C:\tools\barry
 ```
 
-The file commands (`create`, `delete`, `list`, `size`, `tree`) and `uuid` also work on Linux and macOS. The system commands are Windows-only.
+The file commands (`create`, `delete`, `list`, `size`, `tree`), `uuid` and `template` also work on Linux and macOS. The system commands are Windows-only.
 
 To run it without installing:
 
@@ -56,6 +56,7 @@ dotnet run --project Barry.Cli -- <command> [options]
 | [`shutdown`](#restart-and-shutdown) | `poweroff` | Shut down the computer |
 | [`suspend`](#suspend) | `sleep` | Put the computer to sleep |
 | [`uuid`](#uuid) | `guid` | Generate random UUIDs |
+| [`template`](#template) | | Run a saved sequence of commands |
 | `help` | | Show help for Barry or for a command |
 
 Run `barry help <command>` (or `barry <command> --help`) for the full list of options.
@@ -242,6 +243,44 @@ Generates random UUIDs (version 4), one per line. `--count` goes up to 10000.
 0f8fad5b-d9cb-469f-a165-70867728950e
 7c9e6679-7425-40de-944b-e07fc1f90ae7
 ```
+
+### template
+
+```
+barry template <name> [<values>...] [-n|--dry-run] [-k|--continue-on-error]
+barry template add <name> [-s|--step <command>]... [-p|--param <name>]... [-d|--description <text>]
+barry template list
+barry template show <name>
+barry template edit <name>
+barry template remove <name>
+```
+
+Saves a sequence of commands under a name and runs it later. Every step runs in the current directory, one after the other, and Barry stops at the first step that fails unless you pass `--continue-on-error`. `--dry-run` only prints the commands.
+
+```
+barry template add typescript-project -p name -d "Node + TypeScript" -s "npm init -y" -s "npm i -D typescript @types/node" -s "npx tsc --init"
+barry template typescript-project my-app
+```
+
+Without `--step`, `add` creates an empty template and opens it in your editor (`$VISUAL`, `$EDITOR`, or Notepad). Templates are JSON files in `%APPDATA%\barry\templates` (`~/.config/barry/templates` on Linux and macOS), so you can also copy them between machines:
+
+```json
+{
+  "description": "Node + TypeScript",
+  "shell": "pwsh",
+  "parameters": ["name"],
+  "steps": [
+    "npm init -y",
+    "npm pkg set name={name}",
+    "npm i -D typescript @types/node",
+    "npx tsc --init"
+  ]
+}
+```
+
+- `parameters` are filled in order from the values after the name and used as `{name}` in the steps.
+- `shell` is optional: `pwsh`, `powershell`, `cmd`, `bash`, `sh` or any shell that takes `-c`. By default Barry uses `pwsh` if it is installed, otherwise `powershell` (`sh` on Linux and macOS).
+- Each step is a separate process, so a `cd` in one step does not carry over to the next.
 
 ## Exit codes
 
