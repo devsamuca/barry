@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Barry.Cli.Tests/Barry.Cli.Tests.csproj" />
+  <Project Path="Barry.Cli/Barry.Cli.csproj" />
+</Solution>
