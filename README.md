@@ -29,7 +29,7 @@ Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 dotnet publish Barry.Cli -c Release -o C:\tools\barry
 ```
 
-The file commands (`create`, `delete`, `list`, `size`) also work on Linux and macOS. The system commands are Windows-only.
+The file commands (`create`, `delete`, `list`, `size`, `tree`) and `uuid` also work on Linux and macOS. The system commands are Windows-only.
 
 To run it without installing:
 
@@ -45,14 +45,17 @@ dotnet run --project Barry.Cli -- <command> [options]
 | [`delete`](#delete) | `rm` | Delete one or more files |
 | [`list`](#list) | `ls` | List the files in a directory |
 | [`size`](#size) | `du` | Show the size of files and directories |
+| [`tree`](#tree) | | Show a directory as a tree |
 | [`clean-temp`](#clean-temp) | | Empty the Windows temp folders |
 | [`info`](#info) | | Show OS, CPU, RAM, disks and uptime |
 | [`ip`](#ip) | | Show the local and public IP |
+| [`wifi`](#wifi) | | Show the current Wi-Fi network and its password |
 | [`port`](#port) | | Show which process is using a port |
 | [`kill`](#kill) | | End a process by name or PID |
 | [`restart`](#restart-and-shutdown) | `reboot` | Restart the computer |
 | [`shutdown`](#restart-and-shutdown) | `poweroff` | Shut down the computer |
 | [`suspend`](#suspend) | `sleep` | Put the computer to sleep |
+| [`uuid`](#uuid) | `guid` | Generate random UUIDs |
 | `help` | | Show help for Barry or for a command |
 
 Run `barry help <command>` (or `barry <command> --help`) for the full list of options.
@@ -105,6 +108,28 @@ Shows the total size of files and directories, including subdirectories and hidd
 13.8 MB  Total
 ```
 
+### tree
+
+```
+barry tree [directory] [-d|--depth <depth>] [-a|--all]
+```
+
+Shows the folders and files of a directory (the current one by default) as a tree, folders first, sorted by name.
+
+- `--depth`: how many levels to show. `1` shows only the directory's own entries. Unlimited by default.
+- `bin`, `obj`, `node_modules` and `.git` are left out unless you pass `--all`.
+- Links are shown but not followed.
+
+```
+> barry tree src -d 2
+E:\dev\app\src
+├── app\
+│   └── main.cs
+└── util.cs
+
+1 folder(s), 2 file(s)
+```
+
 ### clean-temp
 
 ```
@@ -137,6 +162,26 @@ barry ip [-l|--local]
 ```
 
 Shows the IPv4 address of each active network adapter and the public IP. The public IP is looked up at [api.ipify.org](https://api.ipify.org). Use `--local` to skip that request.
+
+### wifi
+
+```
+barry wifi [-p|--password]
+```
+
+Shows the Wi-Fi network you are connected to: name, signal, security and adapter.
+
+```
+> barry wifi --password
+Network:  Home
+Signal:   82%
+Security: WPA2-Personal
+Adapter:  Wi-Fi
+Password: hunter2
+```
+
+- `--password`: also shows the password Windows saved for the network. Open and enterprise networks have none.
+- If Windows only returns the password encrypted, run it as administrator.
 
 ### port
 
@@ -184,6 +229,20 @@ barry suspend
 
 Puts the computer to sleep (not hibernation).
 
+### uuid
+
+```
+barry uuid [-n|--count <count>] [-u|--upper]
+```
+
+Generates random UUIDs (version 4), one per line. `--count` goes up to 10000.
+
+```
+> barry uuid -n 2
+0f8fad5b-d9cb-469f-a165-70867728950e
+7c9e6679-7425-40de-944b-e07fc1f90ae7
+```
+
 ## Exit codes
 
 | Code | Meaning |
@@ -224,7 +283,7 @@ git push origin v1.0.0
 
 The [release workflow](.github/workflows/release.yml) runs the tests, builds a self-contained `barry.exe`, and attaches `barry-win-x64.zip` to a GitHub release. `install.ps1` always downloads the latest release.
 
-The tests never touch the real system: they use temporary folders, and fakes replace `shutdown.exe`, `netstat`, process killing, sleep and the public IP lookup.
+The tests never touch the real system: they use temporary folders, and fakes replace `shutdown.exe`, `netstat`, process killing, sleep, Wi-Fi and the public IP lookup.
 
 ### Conventions
 
