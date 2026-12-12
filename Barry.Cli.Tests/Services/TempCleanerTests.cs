@@ -27,8 +27,10 @@ public sealed class TempCleanerTests : IDisposable
         var directories = TempCleaner.WindowsTempDirectories();
 
         Assert.Contains(directories, d => d.Equals(
-            Environment.GetEnvironmentVariable("TEMP")!.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase));
+            FullPath(Environment.GetEnvironmentVariable("TEMP")!), StringComparison.OrdinalIgnoreCase));
         Assert.Contains(directories, d => d.Equals(
-            Path.Combine(Environment.GetEnvironmentVariable("SystemRoot")!, "Temp"), StringComparison.OrdinalIgnoreCase));
+            FullPath(Path.Combine(Environment.GetEnvironmentVariable("SystemRoot")!, "Temp")), StringComparison.OrdinalIgnoreCase));
     }
+
+    private static string FullPath(string path) => Path.GetFullPath(path).TrimEnd('\\');
 }
