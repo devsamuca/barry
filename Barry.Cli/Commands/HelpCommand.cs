@@ -27,7 +27,7 @@ public static class HelpCommand
                 var next = target.Subcommands.FirstOrDefault(c => c.Name == name || c.Aliases.Contains(name));
                 if (next is null)
                 {
-                    parseResult.InvocationConfiguration.Error.WriteLine(
+                    Terminal.Create(parseResult.InvocationConfiguration.Error).Error(
                         $"Unknown command: {string.Join(' ', names)}. Run 'barry help' to see the available commands.");
                     return 1;
                 }

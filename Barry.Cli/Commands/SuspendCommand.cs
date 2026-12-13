@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Spectre.Console;
 using Barry.Cli.Services;
 
 namespace Barry.Cli.Commands;
@@ -14,22 +15,23 @@ public static class SuspendCommand
 
         command.SetAction(parseResult =>
         {
-            var output = parseResult.InvocationConfiguration.Output;
-            var error = parseResult.InvocationConfiguration.Error;
+            var writer = parseResult.InvocationConfiguration.Output;
+            var output = Terminal.Create(writer);
+            var error = Terminal.Create(parseResult.InvocationConfiguration.Error);
 
             if (!OperatingSystem.IsWindows())
             {
-                error.WriteLine("suspend only works on Windows.");
+                error.Error("suspend only works on Windows.");
                 return 1;
             }
 
-            output.WriteLine("Suspending the computer.");
-            output.Flush();
+            output.MarkupLine("[yellow]Suspending the computer.[/]");
+            writer.Flush();
 
             var result = suspender.Suspend();
             if (!result.Success)
             {
-                error.WriteLine($"Could not suspend: {result.Error}");
+                error.Error($"Could not suspend: {result.Error}");
                 return 1;
             }
 

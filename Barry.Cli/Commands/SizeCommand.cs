@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Spectre.Console;
 using System.Globalization;
 using Barry.Cli.Enums;
 using Barry.Cli.Models;
@@ -35,34 +36,29 @@ public static class SizeCommand
         {
             var paths = parseResult.GetValue(pathsArgument) is { Length: > 0 } given ? given : ["."];
             var exactBytes = parseResult.GetValue(bytesOption);
-            var output = parseResult.InvocationConfiguration.Output;
-            var error = parseResult.InvocationConfiguration.Error;
+            var output = Terminal.Create(parseResult.InvocationConfiguration.Output);
+            var error = Terminal.Create(parseResult.InvocationConfiguration.Error);
 
             string Format(long bytes) => exactBytes
                 ? bytes.ToString("N0", CultureInfo.InvariantCulture) + " bytes"
                 : SizeFormatter.Format(bytes);
 
             var exitCode = 0;
-            long total = 0;
-            var measured = 0;
+            var measured = new List<SizeResult>();
             foreach (var path in paths)
             {
                 var result = calculator.Calculate(path);
                 switch (result.Status)
                 {
                     case SizeStatus.Calculated:
-                        output.WriteLine($"{Format(result.Bytes)}\t{result.Path}{Details(result)}");
-                        if (result.Skipped > 0)
-                            output.WriteLine($"\tSkipped {result.Skipped} item(s) without permission; the real size may be larger.");
-                        total += result.Bytes;
-                        measured++;
+                        measured.Add(result);
                         break;
                     case SizeStatus.NotFound:
-                        error.WriteLine($"Not found: {result.Path}");
+                        error.Error($"Not found: {result.Path}");
                         exitCode = 1;
                         break;
                     case SizeStatus.Failed:
-                        error.WriteLine($"Error measuring {result.Path}: {result.Error}");
+                        error.Error($"Error measuring {result.Path}: {result.Error}");
                         exitCode = 1;
                         break;
                     default:
@@ -70,8 +66,19 @@ public static class SizeCommand
                 }
             }
 
-            if (measured > 1)
-                output.WriteLine($"{Format(total)}\tTotal");
+            var total = Format(measured.Sum(result => result.Bytes));
+            var width = measured.Select(result => Format(result.Bytes).Length).Append(measured.Count > 1 ? total.Length : 0).DefaultIfEmpty(0).Max();
+            var indent = new string(' ', width + 2);
+
+            foreach (var result in measured)
+            {
+                output.MarkupLine($"[bold]{Markup.Escape(Format(result.Bytes).PadLeft(width))}[/]  [blue]{Markup.Escape(result.Path)}[/]{Details(result)}");
+                if (result.Skipped > 0)
+                    output.MarkupLineInterpolated($"{indent}[yellow]Skipped {result.Skipped} item(s) without permission; the real size may be larger.[/]");
+            }
+
+            if (measured.Count > 1)
+                output.MarkupLineInterpolated($"[bold green]{total.PadLeft(width)}[/]  [bold]Total[/]");
 
             return exitCode;
         });
@@ -80,5 +87,5 @@ public static class SizeCommand
     }
 
     private static string Details(SizeResult result) =>
-        result.IsDirectory ? $" ({result.Files} file(s), {result.Directories} folder(s))" : string.Empty;
+        result.IsDirectory ? " " + Terminal.Hint($"({result.Files} file(s), {result.Directories} folder(s))") : string.Empty;
 }

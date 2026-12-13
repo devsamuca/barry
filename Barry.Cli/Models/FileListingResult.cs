@@ -5,5 +5,8 @@ namespace Barry.Cli.Models;
 public sealed record FileListingResult(
     string Directory,
     FileListingStatus Status,
-    IReadOnlyList<string> Files,
-    string? Error = null);
+    IReadOnlyList<ListedFile> Files,
+    string? Error = null)
+{
+    public IReadOnlyList<ListedFolder> Folders { get; init; } = [];
+}

@@ -1,5 +1,5 @@
 using System.CommandLine;
-using System.Globalization;
+using Spectre.Console;
 using Barry.Cli.Models;
 using Barry.Cli.Services;
 
@@ -15,20 +15,23 @@ public static class InfoCommand
 
         command.SetAction(parseResult =>
         {
-            var output = parseResult.InvocationConfiguration.Output;
+            var output = Terminal.Create(parseResult.InvocationConfiguration.Output);
             var info = read();
 
-            output.WriteLine($"OS:      {info.OperatingSystem}, {info.Architecture}");
-            output.WriteLine($"Machine: {info.MachineName}");
-            output.WriteLine($"CPU:     {info.Cpu} ({info.LogicalProcessors} logical processors)");
+            var drives = info.Drives.Select(drive => ($"Disk {drive.Name.TrimEnd('\\', '/')}", drive)).ToList();
+            var width = drives.Select(d => d.Item1.Length).Append("Machine:".Length).Max();
+
+            output.MarkupLine($"{Terminal.Label("OS:", width)}{Markup.Escape(info.OperatingSystem)}, {Markup.Escape(info.Architecture)}");
+            output.MarkupLine($"{Terminal.Label("Machine:", width)}{Markup.Escape(info.MachineName)}");
+            output.MarkupLine($"{Terminal.Label("CPU:", width)}{Markup.Escape(info.Cpu)} {Terminal.Hint($"({info.LogicalProcessors} logical processors)")}");
 
             if (info is { TotalMemoryBytes: { } total, AvailableMemoryBytes: { } available })
-                output.WriteLine($"RAM:     {Usage(total - available, total)}");
+                output.MarkupLine($"{Terminal.Label("RAM:", width)}{Usage(total - available, total)}");
 
-            foreach (var drive in info.Drives)
-                output.WriteLine($"Disk {drive.Name.TrimEnd('\\', '/'),-3} {Usage(drive.UsedBytes, drive.TotalBytes)}, {SizeFormatter.Format(drive.FreeBytes)} free");
+            foreach (var (label, drive) in drives)
+                output.MarkupLine($"{Terminal.Label(label, width)}{Usage(drive.UsedBytes, drive.TotalBytes)}, [bold]{SizeFormatter.Format(drive.FreeBytes)}[/] free");
 
-            output.WriteLine($"Uptime:  {FormatUptime(info.Uptime)}");
+            output.MarkupLine($"{Terminal.Label("Uptime:", width)}{FormatUptime(info.Uptime)}");
             return 0;
         });
 
@@ -38,7 +41,7 @@ public static class InfoCommand
     private static string Usage(long used, long total)
     {
         var percent = total == 0 ? 0 : used * 100.0 / total;
-        return $"{SizeFormatter.Format(used)} used of {SizeFormatter.Format(total)} ({percent.ToString("0", CultureInfo.InvariantCulture)}%)";
+        return $"[bold]{SizeFormatter.Format(used)}[/] used of [bold]{SizeFormatter.Format(total)}[/] ({Terminal.Percent(percent)})";
     }
 
     public static string FormatUptime(TimeSpan uptime) =>

@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Spectre.Console;
 using Barry.Cli.Services;
 
 namespace Barry.Cli.Commands;
@@ -27,39 +28,39 @@ public static class PortCommand
         command.SetAction(parseResult =>
         {
             var port = parseResult.GetValue(portArgument);
-            var output = parseResult.InvocationConfiguration.Output;
-            var error = parseResult.InvocationConfiguration.Error;
+            var output = Terminal.Create(parseResult.InvocationConfiguration.Output);
+            var error = Terminal.Create(parseResult.InvocationConfiguration.Error);
 
             if (!OperatingSystem.IsWindows())
             {
-                error.WriteLine("port only works on Windows.");
+                error.Error("port only works on Windows.");
                 return 1;
             }
 
             var result = inspector.Find(port);
             if (!result.Success)
             {
-                error.WriteLine($"Could not check port {port}: {result.Error}");
+                error.Error($"Could not check port {port}: {result.Error}");
                 return 1;
             }
 
             if (result.Usages.Count == 0)
             {
-                output.WriteLine($"No process is using port {port}.");
+                output.MarkupLineInterpolated($"No process is using port [cyan]{port}[/].");
                 return 0;
             }
 
-            output.WriteLine($"Port {port} is used by:");
+            output.MarkupLineInterpolated($"Port [cyan]{port}[/] is used by:");
             foreach (var usage in result.Usages)
             {
                 var name = usage.ProcessName ?? "unknown";
-                var state = usage.State is null ? string.Empty : $"  {usage.State}";
-                output.WriteLine($"  {name} (PID {usage.ProcessId})  {usage.Protocol} {usage.LocalAddress}{state}");
+                var state = usage.State is null ? string.Empty : $"  [yellow]{Markup.Escape(usage.State)}[/]";
+                output.MarkupLine($"  [bold]{Markup.Escape(name)}[/] [grey](PID {usage.ProcessId})[/]  {Markup.Escape(usage.Protocol)} [cyan]{Markup.Escape(usage.LocalAddress)}[/]{state}");
             }
 
             var pids = result.Usages.Select(usage => usage.ProcessId).Where(pid => pid > 4).Distinct().ToList();
             if (pids.Count == 1)
-                output.WriteLine($"Run 'barry kill {pids[0]}' to stop it.");
+                output.MarkupLine(Terminal.Hint($"Run 'barry kill {pids[0]}' to stop it."));
 
             return 0;
         });

@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Spectre.Console;
 using Barry.Cli.Enums;
 using Barry.Cli.Models;
 using Barry.Cli.Services;
@@ -71,12 +72,12 @@ public static class PowerCommand
 
         command.SetAction(parseResult =>
         {
-            var output = parseResult.InvocationConfiguration.Output;
-            var error = parseResult.InvocationConfiguration.Error;
+            var output = Terminal.Create(parseResult.InvocationConfiguration.Output);
+            var error = Terminal.Create(parseResult.InvocationConfiguration.Error);
 
             if (!OperatingSystem.IsWindows())
             {
-                error.WriteLine($"{name} only works on Windows.");
+                error.Error($"{name} only works on Windows.");
                 return 1;
             }
 
@@ -85,10 +86,10 @@ public static class PowerCommand
                 var cancelled = power.Cancel();
                 if (cancelled.ExitCode != 0)
                 {
-                    error.WriteLine($"Could not cancel: {Message(cancelled)}");
+                    error.Error($"Could not cancel: {Message(cancelled)}");
                     return 1;
                 }
-                output.WriteLine("Pending restart or shutdown cancelled.");
+                output.MarkupLine("[green]Pending restart or shutdown cancelled.[/]");
                 return 0;
             }
 
@@ -96,13 +97,14 @@ public static class PowerCommand
             var result = power.Schedule(action, delay, parseResult.GetValue(forceOption));
             if (result.ExitCode != 0)
             {
-                error.WriteLine($"Could not {verb}: {Message(result)}");
+                error.Error($"Could not {verb}: {Message(result)}");
                 return 1;
             }
 
-            output.WriteLine(delay == 0
-                ? $"{gerund} now."
-                : $"{gerund} in {delay} second(s). Run 'barry {name} --cancel' to abort.");
+            if (delay == 0)
+                output.MarkupLineInterpolated($"[yellow]{gerund} now.[/]");
+            else
+                output.MarkupLine($"[yellow]{gerund} in [bold]{delay}[/] second(s).[/] {Terminal.Hint($"Run 'barry {name} --cancel' to abort.")}");
             return 0;
         });
 

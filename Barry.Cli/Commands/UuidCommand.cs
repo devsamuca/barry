@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Spectre.Console;
 
 namespace Barry.Cli.Commands;
 
@@ -38,12 +39,12 @@ public static class UuidCommand
         {
             var count = parseResult.GetValue(countOption);
             var upper = parseResult.GetValue(upperOption);
-            var output = parseResult.InvocationConfiguration.Output;
+            var output = Terminal.Create(parseResult.InvocationConfiguration.Output);
 
             for (var i = 0; i < count; i++)
             {
                 var text = newGuid().ToString("D");
-                output.WriteLine(upper ? text.ToUpperInvariant() : text);
+                output.MarkupLineInterpolated($"[cyan]{(upper ? text.ToUpperInvariant() : text)}[/]");
             }
 
             return 0;

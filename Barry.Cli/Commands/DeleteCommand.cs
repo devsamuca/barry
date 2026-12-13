@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Spectre.Console;
 using Barry.Cli.Enums;
 using Barry.Cli.Services;
 
@@ -28,8 +29,8 @@ public static class DeleteCommand
         {
             var paths = parseResult.GetValue(pathsArgument) ?? [];
             var force = parseResult.GetValue(forceOption);
-            var output = parseResult.InvocationConfiguration.Output;
-            var error = parseResult.InvocationConfiguration.Error;
+            var output = Terminal.Create(parseResult.InvocationConfiguration.Output);
+            var error = Terminal.Create(parseResult.InvocationConfiguration.Error);
 
             var exitCode = 0;
             foreach (var path in paths)
@@ -38,16 +39,16 @@ public static class DeleteCommand
                 switch (result.Status)
                 {
                     case FileDeletionStatus.Deleted:
-                        output.WriteLine($"Deleted: {result.Path}");
+                        output.MarkupLineInterpolated($"[green]Deleted[/] [blue]{result.Path}[/]");
                         break;
                     case FileDeletionStatus.NotFound when force:
                         break;
                     case FileDeletionStatus.NotFound:
-                        error.WriteLine($"Not found: {result.Path}");
+                        error.Error($"Not found: {result.Path}");
                         exitCode = 1;
                         break;
                     case FileDeletionStatus.Failed:
-                        error.WriteLine($"Error deleting {result.Path}: {result.Error}");
+                        error.Error($"Error deleting {result.Path}: {result.Error}");
                         exitCode = 1;
                         break;
                     default:

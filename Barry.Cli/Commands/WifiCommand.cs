@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Spectre.Console;
 using Barry.Cli.Enums;
 using Barry.Cli.Services;
 
@@ -6,6 +7,8 @@ namespace Barry.Cli.Commands;
 
 public static class WifiCommand
 {
+    private const int LabelWidth = 9;
+
     public static Command Build(WifiReader? reader = null)
     {
         reader ??= new WifiReader();
@@ -23,12 +26,12 @@ public static class WifiCommand
         command.SetAction(parseResult =>
         {
             var showPassword = parseResult.GetValue(passwordOption);
-            var output = parseResult.InvocationConfiguration.Output;
-            var error = parseResult.InvocationConfiguration.Error;
+            var output = Terminal.Create(parseResult.InvocationConfiguration.Output);
+            var error = Terminal.Create(parseResult.InvocationConfiguration.Error);
 
             if (!OperatingSystem.IsWindows())
             {
-                error.WriteLine("wifi only works on Windows.");
+                error.Error("wifi only works on Windows.");
                 return 1;
             }
 
@@ -38,16 +41,16 @@ public static class WifiCommand
                 case WifiStatus.Connected:
                     break;
                 case WifiStatus.NotConnected:
-                    output.WriteLine("Not connected to a Wi-Fi network.");
+                    output.MarkupLine("[yellow]Not connected to a Wi-Fi network.[/]");
                     return showPassword ? 1 : 0;
                 case WifiStatus.NoAdapter:
-                    error.WriteLine("No Wi-Fi adapter found.");
+                    error.Error("No Wi-Fi adapter found.");
                     return 1;
                 case WifiStatus.Unavailable:
-                    error.WriteLine("Wi-Fi is not available: the WLAN AutoConfig service (wlansvc) is not running.");
+                    error.Error("Wi-Fi is not available: the WLAN AutoConfig service (wlansvc) is not running.");
                     return 1;
                 case WifiStatus.Failed:
-                    error.WriteLine($"Could not read the Wi-Fi status: {result.Error}");
+                    error.Error($"Could not read the Wi-Fi status: {result.Error}");
                     return 1;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(result.Status), result.Status, null);
@@ -60,10 +63,10 @@ public static class WifiCommand
                 if (i > 0)
                     output.WriteLine();
 
-                output.WriteLine($"Network:  {connection.Ssid}");
-                output.WriteLine($"Signal:   {connection.Signal}%");
-                output.WriteLine($"Security: {connection.Security}");
-                output.WriteLine($"Adapter:  {connection.Adapter}");
+                output.MarkupLine($"{Terminal.Label("Network:", LabelWidth)}[bold cyan]{Markup.Escape(connection.Ssid)}[/]");
+                output.MarkupLine($"{Terminal.Label("Signal:", LabelWidth)}{Signal(connection.Signal)}");
+                output.MarkupLine($"{Terminal.Label("Security:", LabelWidth)}{Markup.Escape(connection.Security)}");
+                output.MarkupLine($"{Terminal.Label("Adapter:", LabelWidth)}{Markup.Escape(connection.Adapter)}");
 
                 if (!showPassword)
                     continue;
@@ -72,17 +75,17 @@ public static class WifiCommand
                 switch (password.Status)
                 {
                     case WifiPasswordStatus.Found:
-                        output.WriteLine($"Password: {password.Password}");
+                        output.MarkupLine($"{Terminal.Label("Password:", LabelWidth)}[bold green]{Markup.Escape(password.Password ?? "")}[/]");
                         break;
                     case WifiPasswordStatus.None:
-                        output.WriteLine("Password: none (open or enterprise network)");
+                        output.MarkupLine($"{Terminal.Label("Password:", LabelWidth)}{Terminal.Hint("none (open or enterprise network)")}");
                         break;
                     case WifiPasswordStatus.Protected:
-                        error.WriteLine("Could not read the password: Windows only returned it encrypted. Try running as administrator.");
+                        error.Error("Could not read the password: Windows only returned it encrypted. Try running as administrator.");
                         exitCode = 1;
                         break;
                     case WifiPasswordStatus.Failed:
-                        error.WriteLine($"Could not read the password: {password.Error}");
+                        error.Error($"Could not read the password: {password.Error}");
                         exitCode = 1;
                         break;
                     default:
@@ -95,4 +98,7 @@ public static class WifiCommand
 
         return command;
     }
+
+    private static string Signal(int signal) =>
+        $"[{(signal >= 60 ? "green" : signal >= 30 ? "yellow" : "red")}]{signal}%[/]";
 }

@@ -20,7 +20,7 @@ public sealed class SizeCommandTests : IDisposable
         var result = CliRunner.Run("size", _dir.Path);
 
         Assert.Equal(0, result.ExitCode);
-        Assert.Equal([$"1.5 KB\t{_dir.Path} (2 file(s), 1 folder(s))"], result.OutputLines);
+        Assert.Equal([$"1.5 KB  {_dir.Path} (2 file(s), 1 folder(s))"], result.OutputLines);
     }
 
     [Fact]
@@ -28,7 +28,7 @@ public sealed class SizeCommandTests : IDisposable
     {
         var result = CliRunner.Run("du", _dir.Combine("sub", "b.txt"));
 
-        Assert.Equal([$"3 B\t{_dir.Combine("sub", "b.txt")}"], result.OutputLines);
+        Assert.Equal([$"3 B  {_dir.Combine("sub", "b.txt")}"], result.OutputLines);
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public sealed class SizeCommandTests : IDisposable
     {
         var result = CliRunner.Run("size", _dir.Path, "--bytes");
 
-        Assert.StartsWith("1,539 bytes\t", result.Output);
+        Assert.StartsWith("1,539 bytes  ", result.Output);
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public sealed class SizeCommandTests : IDisposable
         var result = CliRunner.Run("size", _dir.Combine("a.txt"), _dir.Combine("sub"), "-b");
 
         Assert.Equal(3, result.OutputLines.Length);
-        Assert.Equal("1,539 bytes\tTotal", result.OutputLines[^1]);
+        Assert.Equal("1,539 bytes  Total", result.OutputLines[^1]);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Spectre.Console;
 using Barry.Cli.Enums;
 using Barry.Cli.Services;
 
@@ -46,26 +47,26 @@ public static class TreeCommand
             var directory = parseResult.GetValue(directoryArgument) ?? ".";
             var depth = parseResult.GetValue(depthOption);
             var all = parseResult.GetValue(allOption);
-            var output = parseResult.InvocationConfiguration.Output;
-            var error = parseResult.InvocationConfiguration.Error;
+            var output = Terminal.Create(parseResult.InvocationConfiguration.Output);
+            var error = Terminal.Create(parseResult.InvocationConfiguration.Error);
 
             var result = builder.Build(directory, depth, all);
             switch (result.Status)
             {
                 case TreeStatus.Built:
-                    output.WriteLine(result.Directory);
+                    output.MarkupLineInterpolated($"[bold blue]{result.Directory}[/]");
                     foreach (var line in TreeRenderer.Render(result.Entries))
-                        output.WriteLine(line);
+                        output.MarkupLine(line);
                     output.WriteLine();
-                    output.WriteLine($"{result.Directories} folder(s), {result.Files} file(s)");
+                    output.MarkupLine(Terminal.Hint($"{result.Directories} folder(s), {result.Files} file(s)"));
                     if (result.Skipped > 0)
-                        output.WriteLine($"Skipped {result.Skipped} folder(s) without permission.");
+                        output.MarkupLineInterpolated($"[yellow]Skipped {result.Skipped} folder(s) without permission.[/]");
                     return 0;
                 case TreeStatus.NotFound:
-                    error.WriteLine($"Directory not found: {result.Directory}");
+                    error.Error($"Directory not found: {result.Directory}");
                     return 1;
                 case TreeStatus.Failed:
-                    error.WriteLine($"Error reading {result.Directory}: {result.Error}");
+                    error.Error($"Error reading {result.Directory}: {result.Error}");
                     return 1;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(result.Status), result.Status, null);

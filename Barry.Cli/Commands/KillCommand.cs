@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Spectre.Console;
 using Barry.Cli.Services;
 
 namespace Barry.Cli.Commands;
@@ -35,28 +36,29 @@ public static class KillCommand
         command.SetAction(parseResult =>
         {
             var target = parseResult.GetValue(targetArgument)!;
-            var output = parseResult.InvocationConfiguration.Output;
-            var error = parseResult.InvocationConfiguration.Error;
+            var writer = parseResult.InvocationConfiguration.Output;
+            var output = Terminal.Create(writer);
+            var error = Terminal.Create(parseResult.InvocationConfiguration.Error);
 
             var processes = killer.Find(target);
             if (processes.Count == 0)
             {
-                error.WriteLine($"No process found matching '{target}'.");
+                error.Error($"No process found matching '{target}'.");
                 return 1;
             }
 
-            output.WriteLine($"Found {processes.Count} process(es) matching '{target}':");
+            output.MarkupLineInterpolated($"Found [bold]{processes.Count}[/] process(es) matching '[cyan]{target}[/]':");
             foreach (var process in processes)
-                output.WriteLine($"  {process.Name} (PID {process.Id})");
+                output.MarkupLineInterpolated($"  [bold]{process.Name}[/] [grey](PID {process.Id})[/]");
 
             if (!parseResult.GetValue(yesOption))
             {
-                output.Write(processes.Count == 1 ? "Kill it? [y/N] " : "Kill them all? [y/N] ");
-                output.Flush();
+                output.Markup($"[yellow]{Markup.Escape(processes.Count == 1 ? "Kill it? [y/N]" : "Kill them all? [y/N]")}[/] ");
+                writer.Flush();
                 var answer = (input ?? Console.In).ReadLine()?.Trim();
                 if (answer is null || !(answer.Equals("y", StringComparison.OrdinalIgnoreCase) || answer.Equals("yes", StringComparison.OrdinalIgnoreCase)))
                 {
-                    output.WriteLine("Cancelled. Nothing was killed.");
+                    output.MarkupLine(Terminal.Hint("Cancelled. Nothing was killed."));
                     return 1;
                 }
             }
@@ -68,11 +70,11 @@ public static class KillCommand
                 var failure = killer.Kill(process.Id, tree);
                 if (failure is null)
                 {
-                    output.WriteLine($"Killed {process.Name} (PID {process.Id}).");
+                    output.MarkupLineInterpolated($"[green]Killed[/] [bold]{process.Name}[/] [grey](PID {process.Id})[/].");
                 }
                 else
                 {
-                    error.WriteLine($"Could not kill {process.Name} (PID {process.Id}): {failure}");
+                    error.Error($"Could not kill {process.Name} (PID {process.Id}): {failure}");
                     exitCode = 1;
                 }
             }

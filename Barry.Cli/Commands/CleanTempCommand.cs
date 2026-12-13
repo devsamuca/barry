@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Spectre.Console;
 using Barry.Cli.Enums;
 using Barry.Cli.Services;
 
@@ -25,12 +26,12 @@ public static class CleanTempCommand
         command.SetAction(parseResult =>
         {
             var dryRun = parseResult.GetValue(dryRunOption);
-            var output = parseResult.InvocationConfiguration.Output;
-            var error = parseResult.InvocationConfiguration.Error;
+            var output = Terminal.Create(parseResult.InvocationConfiguration.Output);
+            var error = Terminal.Create(parseResult.InvocationConfiguration.Error);
 
             if (directories is null && !OperatingSystem.IsWindows())
             {
-                error.WriteLine("clean-temp only works on Windows.");
+                error.Error("clean-temp only works on Windows.");
                 return 1;
             }
 
@@ -42,17 +43,17 @@ public static class CleanTempCommand
                 {
                     case TempCleanStatus.Cleaned:
                         var verb = dryRun ? "Would delete" : "Deleted";
-                        output.WriteLine($"{result.Directory}");
-                        output.WriteLine($"  {verb} {result.FilesDeleted} file(s) and {result.DirectoriesDeleted} folder(s), {SizeFormatter.Format(result.BytesFreed)}.");
+                        output.MarkupLineInterpolated($"[bold blue]{result.Directory}[/]");
+                        output.MarkupLineInterpolated($"  [green]{verb}[/] {result.FilesDeleted} file(s) and {result.DirectoriesDeleted} folder(s), [bold]{SizeFormatter.Format(result.BytesFreed)}[/].");
                         if (result.Skipped > 0)
-                            output.WriteLine($"  Skipped {result.Skipped} item(s) in use or without permission.");
+                            output.MarkupLineInterpolated($"  [yellow]Skipped {result.Skipped} item(s) in use or without permission.[/]");
                         break;
                     case TempCleanStatus.NotFound:
-                        output.WriteLine($"{result.Directory}");
-                        output.WriteLine("  Folder not found, nothing to clean.");
+                        output.MarkupLineInterpolated($"[bold blue]{result.Directory}[/]");
+                        output.MarkupLine(Terminal.Hint("  Folder not found, nothing to clean."));
                         break;
                     case TempCleanStatus.Failed:
-                        error.WriteLine($"Error cleaning {result.Directory}: {result.Error}");
+                        error.Error($"Error cleaning {result.Directory}: {result.Error}");
                         exitCode = 1;
                         break;
                     default:

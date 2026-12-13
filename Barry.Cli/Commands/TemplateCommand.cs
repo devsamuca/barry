@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.ComponentModel;
+using Spectre.Console;
 using Barry.Cli.Enums;
 using Barry.Cli.Models;
 using Barry.Cli.Services;
@@ -53,11 +54,12 @@ public static class TemplateCommand
         command.SetAction(parseResult =>
         {
             var name = parseResult.GetValue(nameArgument);
-            if (name is null)
-                return List(store, parseResult.InvocationConfiguration.Output);
+            var writer = parseResult.InvocationConfiguration.Output;
+            var output = Terminal.Create(writer);
+            var error = Terminal.Create(parseResult.InvocationConfiguration.Error);
 
-            var output = parseResult.InvocationConfiguration.Output;
-            var error = parseResult.InvocationConfiguration.Error;
+            if (name is null)
+                return List(store, output);
 
             var template = Load(store, name, error);
             if (template is null)
@@ -65,14 +67,14 @@ public static class TemplateCommand
 
             if (template.Steps.Count == 0)
             {
-                error.WriteLine($"Template '{name}' has no steps. Run 'barry template edit {name}' to add them.");
+                error.Error($"Template '{name}' has no steps. Run 'barry template edit {name}' to add them.");
                 return 1;
             }
 
             var values = parseResult.GetValue(valuesArgument) ?? [];
             if (values.Length != template.Parameters.Count)
             {
-                error.WriteLine(template.Parameters.Count == 0
+                error.Error(template.Parameters.Count == 0
                     ? $"Template '{name}' takes no values, but {values.Length} were given."
                     : $"Template '{name}' expects {template.Parameters.Count} value(s): {string.Join(' ', template.Parameters.Select(p => $"<{p}>"))}.");
                 return 1;
@@ -83,7 +85,7 @@ public static class TemplateCommand
             if (parseResult.GetValue(dryRunOption))
             {
                 foreach (var step in steps)
-                    output.WriteLine(step);
+                    output.MarkupLineInterpolated($"[bold]{step}[/]");
                 return 0;
             }
 
@@ -93,8 +95,8 @@ public static class TemplateCommand
 
             for (var i = 0; i < steps.Count; i++)
             {
-                output.WriteLine($"[{i + 1}/{steps.Count}] {steps[i]}");
-                output.Flush();
+                output.MarkupLineInterpolated($"[blue][[{i + 1}/{steps.Count}]][/] [bold]{steps[i]}[/]");
+                writer.Flush();
 
                 int exitCode;
                 try
@@ -103,7 +105,7 @@ public static class TemplateCommand
                 }
                 catch (Win32Exception ex)
                 {
-                    error.WriteLine($"Could not start the shell '{shell}': {ex.Message}");
+                    error.Error($"Could not start the shell '{shell}': {ex.Message}");
                     return 1;
                 }
 
@@ -111,21 +113,21 @@ public static class TemplateCommand
                     continue;
 
                 failures++;
-                error.WriteLine($"Step {i + 1} failed with exit code {exitCode}: {steps[i]}");
+                error.Error($"Step {i + 1} failed with exit code {exitCode}: {steps[i]}");
                 if (!keepGoing)
                 {
-                    error.WriteLine("Stopped. Use --continue-on-error to run the remaining steps anyway.");
+                    error.Error("Stopped. Use --continue-on-error to run the remaining steps anyway.");
                     return 1;
                 }
             }
 
             if (failures > 0)
             {
-                error.WriteLine($"Template '{name}' finished with {failures} failed step(s).");
+                error.Error($"Template '{name}' finished with {failures} failed step(s).");
                 return 1;
             }
 
-            output.WriteLine($"Template '{name}' finished.");
+            output.MarkupLineInterpolated($"[green]Template '[bold]{name}[/]' finished.[/]");
             return 0;
         });
 
@@ -163,24 +165,25 @@ public static class TemplateCommand
         command.SetAction(parseResult =>
         {
             var name = parseResult.GetValue(nameArgument)!;
-            var output = parseResult.InvocationConfiguration.Output;
-            var error = parseResult.InvocationConfiguration.Error;
+            var writer = parseResult.InvocationConfiguration.Output;
+            var output = Terminal.Create(writer);
+            var error = Terminal.Create(parseResult.InvocationConfiguration.Error);
 
             if (!TemplateStore.IsValidName(name))
             {
-                error.WriteLine($"Invalid template name: '{name}'. Use letters, digits, '.', '-' and '_'.");
+                error.Error($"Invalid template name: '{name}'. Use letters, digits, '.', '-' and '_'.");
                 return 1;
             }
 
             if (ReservedNames.Contains(name, StringComparer.OrdinalIgnoreCase))
             {
-                error.WriteLine($"'{name}' is a template subcommand and cannot be used as a template name.");
+                error.Error($"'{name}' is a template subcommand and cannot be used as a template name.");
                 return 1;
             }
 
             if (store.Exists(name))
             {
-                error.WriteLine($"Template '{name}' already exists. Run 'barry template edit {name}' to change it.");
+                error.Error($"Template '{name}' already exists. Run 'barry template edit {name}' to change it.");
                 return 1;
             }
 
@@ -200,12 +203,12 @@ public static class TemplateCommand
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                error.WriteLine($"Could not save template '{name}': {ex.Message}");
+                error.Error($"Could not save template '{name}': {ex.Message}");
                 return 1;
             }
 
-            output.WriteLine($"Created template '{name}' at {path}.");
-            return steps.Length == 0 ? Edit(runner, path, output, error) : 0;
+            output.MarkupLineInterpolated($"[green]Created template[/] '[bold]{name}[/]' at [blue]{path}[/].");
+            return steps.Length == 0 ? Edit(runner, path, writer, error) : 0;
         });
 
         return command;
@@ -215,7 +218,7 @@ public static class TemplateCommand
     {
         var command = new Command("list", "List the templates.");
         command.Aliases.Add("ls");
-        command.SetAction(parseResult => List(store, parseResult.InvocationConfiguration.Output));
+        command.SetAction(parseResult => List(store, Terminal.Create(parseResult.InvocationConfiguration.Output)));
         return command;
     }
 
@@ -227,23 +230,28 @@ public static class TemplateCommand
 
         command.SetAction(parseResult =>
         {
-            var output = parseResult.InvocationConfiguration.Output;
-            var template = Load(store, parseResult.GetValue(nameArgument)!, parseResult.InvocationConfiguration.Error);
+            var output = Terminal.Create(parseResult.InvocationConfiguration.Output);
+            var template = Load(store, parseResult.GetValue(nameArgument)!, Terminal.Create(parseResult.InvocationConfiguration.Error));
             if (template is null)
                 return 1;
 
-            output.WriteLine($"Template:    {template.Name}");
+            const int width = 12;
+            var shell = template.Shell is null
+                ? $"{Markup.Escape(runner.DefaultShell())} {Terminal.Hint("(default)")}"
+                : Markup.Escape(template.Shell);
+
+            output.MarkupLine($"{Terminal.Label("Template:", width)}[bold cyan]{Markup.Escape(template.Name)}[/]");
             if (!string.IsNullOrWhiteSpace(template.Description))
-                output.WriteLine($"Description: {template.Description}");
-            output.WriteLine($"Shell:       {template.Shell ?? runner.DefaultShell() + " (default)"}");
+                output.MarkupLine($"{Terminal.Label("Description:", width)}{Markup.Escape(template.Description)}");
+            output.MarkupLine($"{Terminal.Label("Shell:", width)}{shell}");
             if (template.Parameters.Count > 0)
-                output.WriteLine($"Parameters:  {string.Join(' ', template.Parameters.Select(p => $"<{p}>"))}");
-            output.WriteLine($"File:        {store.PathOf(template.Name)}");
-            output.WriteLine("Steps:");
+                output.MarkupLine($"{Terminal.Label("Parameters:", width)}[yellow]{Markup.Escape(string.Join(' ', template.Parameters.Select(p => $"<{p}>")))}[/]");
+            output.MarkupLine($"{Terminal.Label("File:", width)}[blue]{Markup.Escape(store.PathOf(template.Name))}[/]");
+            output.MarkupLine("[grey]Steps:[/]");
             if (template.Steps.Count == 0)
-                output.WriteLine("  (none)");
+                output.MarkupLine(Terminal.Hint("  (none)"));
             for (var i = 0; i < template.Steps.Count; i++)
-                output.WriteLine($"  {i + 1}. {template.Steps[i]}");
+                output.MarkupLineInterpolated($"  [grey]{i + 1}.[/] [bold]{template.Steps[i]}[/]");
             return 0;
         });
 
@@ -259,11 +267,11 @@ public static class TemplateCommand
         command.SetAction(parseResult =>
         {
             var name = parseResult.GetValue(nameArgument)!;
-            var error = parseResult.InvocationConfiguration.Error;
+            var error = Terminal.Create(parseResult.InvocationConfiguration.Error);
 
             if (!TemplateStore.IsValidName(name) || !store.Exists(name))
             {
-                error.WriteLine($"No template named '{name}'. Run 'barry template list' to see them.");
+                error.Error($"No template named '{name}'. Run 'barry template list' to see them.");
                 return 1;
             }
 
@@ -283,35 +291,35 @@ public static class TemplateCommand
         command.SetAction(parseResult =>
         {
             var name = parseResult.GetValue(nameArgument)!;
-            var error = parseResult.InvocationConfiguration.Error;
+            var error = Terminal.Create(parseResult.InvocationConfiguration.Error);
 
             try
             {
                 if (!TemplateStore.IsValidName(name) || !store.Remove(name))
                 {
-                    error.WriteLine($"No template named '{name}'.");
+                    error.Error($"No template named '{name}'.");
                     return 1;
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                error.WriteLine($"Could not remove template '{name}': {ex.Message}");
+                error.Error($"Could not remove template '{name}': {ex.Message}");
                 return 1;
             }
 
-            parseResult.InvocationConfiguration.Output.WriteLine($"Removed template '{name}'.");
+            Terminal.Create(parseResult.InvocationConfiguration.Output).MarkupLineInterpolated($"[green]Removed template[/] '[bold]{name}[/]'.");
             return 0;
         });
 
         return command;
     }
 
-    private static int List(TemplateStore store, TextWriter output)
+    private static int List(TemplateStore store, IAnsiConsole output)
     {
         var names = store.Names();
         if (names.Count == 0)
         {
-            output.WriteLine("No templates yet. Create one with 'barry template add <name>'.");
+            output.MarkupLine(Terminal.Hint("No templates yet. Create one with 'barry template add <name>'."));
             return 0;
         }
 
@@ -319,17 +327,20 @@ public static class TemplateCommand
         foreach (var name in names)
         {
             var description = store.Load(name).Template?.Description;
-            output.WriteLine(string.IsNullOrWhiteSpace(description) ? name : $"{name.PadRight(width)}  {description}");
+            if (string.IsNullOrWhiteSpace(description))
+                output.MarkupLineInterpolated($"[bold cyan]{name}[/]");
+            else
+                output.MarkupLineInterpolated($"[bold cyan]{name.PadRight(width)}[/]  [grey]{description}[/]");
         }
 
         return 0;
     }
 
-    private static Template? Load(TemplateStore store, string name, TextWriter error)
+    private static Template? Load(TemplateStore store, string name, IAnsiConsole error)
     {
         if (!TemplateStore.IsValidName(name))
         {
-            error.WriteLine($"No template named '{name}'. Run 'barry template list' to see them.");
+            error.Error($"No template named '{name}'. Run 'barry template list' to see them.");
             return null;
         }
 
@@ -339,17 +350,17 @@ public static class TemplateCommand
             case TemplateLoadStatus.Found:
                 return result.Template;
             case TemplateLoadStatus.NotFound:
-                error.WriteLine($"No template named '{name}'. Run 'barry template list' to see them.");
+                error.Error($"No template named '{name}'. Run 'barry template list' to see them.");
                 return null;
             case TemplateLoadStatus.Invalid:
-                error.WriteLine($"Template '{name}' could not be read: {result.Error}");
+                error.Error($"Template '{name}' could not be read: {result.Error}");
                 return null;
             default:
                 throw new ArgumentOutOfRangeException(nameof(result.Status), result.Status, null);
         }
     }
 
-    private static int Edit(TemplateRunner runner, string path, TextWriter output, TextWriter error)
+    private static int Edit(TemplateRunner runner, string path, TextWriter output, IAnsiConsole error)
     {
         output.Flush();
         try
@@ -359,7 +370,7 @@ public static class TemplateCommand
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
-            error.WriteLine($"Could not open an editor: {ex.Message}. Edit {path} by hand.");
+            error.Error($"Could not open an editor: {ex.Message}. Edit {path} by hand.");
             return 1;
         }
     }

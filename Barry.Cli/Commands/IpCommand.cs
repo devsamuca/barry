@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Spectre.Console;
 using Barry.Cli.Services;
 
 namespace Barry.Cli.Commands;
@@ -21,20 +22,20 @@ public static class IpCommand
 
         command.SetAction(async (parseResult, cancellationToken) =>
         {
-            var output = parseResult.InvocationConfiguration.Output;
-            var error = parseResult.InvocationConfiguration.Error;
+            var output = Terminal.Create(parseResult.InvocationConfiguration.Output);
+            var error = Terminal.Create(parseResult.InvocationConfiguration.Error);
 
             var local = network.LocalAddresses();
             if (local.Count == 0)
             {
-                output.WriteLine("Local:  no active network connection");
+                output.MarkupLine($"[bold]Local:[/]  {Terminal.Hint("no active network connection")}");
             }
             else
             {
                 var width = local.Max(address => address.Interface.Length);
-                output.WriteLine("Local:");
+                output.MarkupLine("[bold]Local:[/]");
                 foreach (var address in local)
-                    output.WriteLine($"  {address.Interface.PadRight(width)}  {address.Address}");
+                    output.MarkupLineInterpolated($"  [grey]{address.Interface.PadRight(width)}[/]  [cyan]{address.Address}[/]");
             }
 
             if (parseResult.GetValue(localOption))
@@ -42,13 +43,14 @@ public static class IpCommand
 
             try
             {
-                output.WriteLine($"Public: {await network.PublicAddress(cancellationToken)}");
+                var address = await network.PublicAddress(cancellationToken);
+                output.MarkupLineInterpolated($"[bold]Public:[/] [cyan]{address}[/]");
                 return 0;
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
             {
                 var reason = ex is TaskCanceledException ? "timed out" : ex.Message;
-                error.WriteLine($"Public: unavailable ({reason})");
+                error.Error($"Public: unavailable ({reason})");
                 return 1;
             }
         });

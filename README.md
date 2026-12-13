@@ -85,13 +85,30 @@ Deletes files permanently (they do not go to the Recycle Bin). Directories are n
 ### list
 
 ```
-barry list [directory] [-r|--recursive] [-p|--pattern <pattern>]
+barry list [directory] [-r|--recursive] [-p|--pattern <pattern>] [-a|--sizes]
 ```
 
-Lists the files in a directory (the current one by default), sorted by name.
+Lists the files in a directory (the current one by default), sorted by name and colored by type. With `-r`, files in subdirectories are grouped under each subdirectory. With `-a`, each file shows its size and each subdirectory the total of the matching files inside it; without `-r`, the subdirectories are listed too, each with its total size (with `-p`, only the ones that have matching files). The summary ends with the overall total.
 
 ```
-barry list src -r -p "*.cs"
+> barry list src -r -p "*.cs" -a
+E:\dev\barry\src
+  1.2 KB  Program.cs
+
+  6.4 KB  Commands\
+  3.1 KB    CreateCommand.cs
+  3.3 KB    DeleteCommand.cs
+
+3 file(s), 7.6 KB
+
+> barry list -a
+E:\dev\barry
+   1.1 KB  .gitignore
+   5.2 KB  README.md
+   2.4 MB  Barry.Cli\
+  12.1 MB  Barry.Cli.Tests\
+
+2 file(s), 2 folder(s), 14.5 MB
 ```
 
 ### size
@@ -104,7 +121,7 @@ Shows the total size of files and directories, including subdirectories and hidd
 
 ```
 > barry size Barry.Cli Barry.Cli.Tests
-1.9 MB   E:\dev\barry\Barry.Cli (117 file(s), 44 folder(s))
+ 1.9 MB  E:\dev\barry\Barry.Cli (117 file(s), 44 folder(s))
 11.9 MB  E:\dev\barry\Barry.Cli.Tests (272 file(s), 44 folder(s))
 13.8 MB  Total
 ```

@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Spectre.Console;
 using Barry.Cli.Enums;
 using Barry.Cli.Services;
 
@@ -37,8 +38,8 @@ public static class CreateCommand
             var paths = parseResult.GetValue(pathsArgument) ?? [];
             var content = parseResult.GetValue(contentOption);
             var force = parseResult.GetValue(forceOption);
-            var output = parseResult.InvocationConfiguration.Output;
-            var error = parseResult.InvocationConfiguration.Error;
+            var output = Terminal.Create(parseResult.InvocationConfiguration.Output);
+            var error = Terminal.Create(parseResult.InvocationConfiguration.Error);
 
             var exitCode = 0;
             foreach (var path in paths)
@@ -47,17 +48,17 @@ public static class CreateCommand
                 switch (result.Status)
                 {
                     case FileCreationStatus.Created:
-                        output.WriteLine($"Created: {result.Path}");
+                        output.MarkupLineInterpolated($"[green]Created[/]     [blue]{result.Path}[/]");
                         break;
                     case FileCreationStatus.Overwritten:
-                        output.WriteLine($"Overwritten: {result.Path}");
+                        output.MarkupLineInterpolated($"[yellow]Overwritten[/] [blue]{result.Path}[/]");
                         break;
                     case FileCreationStatus.AlreadyExists:
-                        error.WriteLine($"Already exists (use --force to overwrite): {result.Path}");
+                        error.Error($"Already exists (use --force to overwrite): {result.Path}");
                         exitCode = 1;
                         break;
                     case FileCreationStatus.Failed:
-                        error.WriteLine($"Error creating {result.Path}: {result.Error}");
+                        error.Error($"Error creating {result.Path}: {result.Error}");
                         exitCode = 1;
                         break;
                     default:
